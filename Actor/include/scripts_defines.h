@@ -86,6 +86,7 @@ typedef enum TargetActor
     TARGET_NPCMAKER = 2,
     TARGET_ACTOR_ID = 3,
     TARGET_REF_ACTOR = 4,
+    TARGET_RAW = 5,
 } TargetActor;
 
 typedef enum DataType

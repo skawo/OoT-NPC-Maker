@@ -180,6 +180,15 @@ typedef struct ScrInstrActorSet
     ScriptVarval actorNum;
 } ScrInstrActorSet;
 
+typedef struct ScrInstrActorSetRaw
+{
+    u8 id;
+    u8 subId;
+    u8 target;
+    u8 pad;
+    u32 val;
+} ScrInstrActorSetRaw;
+
 typedef struct ScrInstrExtVarSet
 {
     u8 id;

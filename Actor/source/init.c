@@ -122,10 +122,6 @@ u32 Setup_LoadSection(NpcMaker* en, PlayState* playState, u8* buffer, u32 offset
                       u32* allocDest, u16* entriesNumberOut,  u32 entrySize, u32 nullSize, bool noCopy,
                       bool compressedIndividually, s32 blockSize)
 {
-    #if LOGGING > 0
-        is64Printf("_Loading a section.\n");
-    #endif
-
     // If block size was passed in the argument, we don't calculate it.
     // This is specifically a workaround so we can reuse this function for loading the scripts.
     if (blockSize < 0)
@@ -194,7 +190,7 @@ void Setup_ScriptVars(NpcMaker* en, void** ptr, u32 count)
 static u8* Setup_LoadEmbeddedOverlay(NpcMaker* en, PlayState* playState, u8* buffer, u32 offset, u32 len)
 {
     #if LOGGING > 0
-        is64Printf("_Allocating %d bytes for embedded overlay.\n", len);
+        is64Printf("_Allocating 0x%x bytes for embedded overlay.\n", len);
     #endif
 
     u32 ovlOffset = AVAL(buffer + offset + len, u32, -4);
@@ -212,14 +208,14 @@ static u8* Setup_LoadEmbeddedOverlay(NpcMaker* en, PlayState* playState, u8* buf
     ovlOffset = AVAL(addr + len, u32, -4);
 
     #if LOGGING > 0
-        is64Printf("_Ovl Offset is at 0x%8x\n", ovlOffset);
+        is64Printf("_Ovl Offset is at 0x%x\n", ovlOffset);
     #endif
 
     ovl = (OverlayRelocationSection*)(addr + len - ovlOffset);
 
 
     #if LOGGING > 0
-        is64Printf("_Relocating section is at 0x%8x\n", ovl);
+        is64Printf("_Relocating section is at 0x%x\n", ovl);
         is64Printf("_Relocations num is %d\n", ovl->nRelocations);
     #endif
 
@@ -325,14 +321,14 @@ bool Setup_LoadSetup(NpcMaker* en, PlayState* playState)
         Yaz0Header* bufferCompr = (Yaz0Header*)ZeldaArena_MallocR(entrySizeCompr);
 
         #if LOGGING > 0
-            is64Printf("_%d: Loading compressed entry, size bytes: 0x%08x\n", en->npcId, entrySizeCompr);
+            is64Printf("_%d: Loading compressed entry, size bytes: 0x%x\n", en->npcId, entrySizeCompr);
         #endif
 
         Rom_LoadDataFromObject(playState, settingsObjectId, bufferCompr, entryAddress, entrySizeCompr, en->getSettingsFromRAMObject);
         entrySize = bufferCompr->decSize;
 
         #if LOGGING > 0
-            is64Printf("_%d: Decompressed entry size: 0x%08x\n", en->npcId, bufferCompr->decSize);
+            is64Printf("_%d: Decompressed entry size: 0x%x\n", en->npcId, bufferCompr->decSize);
         #endif
 
         buffer = ZeldaArena_MallocR(entrySize);
@@ -342,7 +338,7 @@ bool Setup_LoadSetup(NpcMaker* en, PlayState* playState)
     else
     {
         #if LOGGING > 0
-            is64Printf("_%d: Loading entry size bytes: 0x%08x\n", en->npcId, entrySize);
+            is64Printf("_%d: Loading entry size bytes: 0x%x\n", en->npcId, entrySize);
         #endif
 
         buffer = ZeldaArena_MallocR(entrySize);
@@ -446,7 +442,7 @@ bool Setup_LoadSetup(NpcMaker* en, PlayState* playState)
             int overlayLen = AVAL(buffer, u32, offset);
 
             #if LOGGING > 0
-                is64Printf("_%d: Size: 0x%8x", en->npcId, overlayLen);
+                is64Printf("_%d: Size: 0x%x", en->npcId, overlayLen);
             #endif
 
             if (overlayLen != 0xFFFFFFFF)
@@ -663,7 +659,7 @@ void Setup_Misc(NpcMaker* en, PlayState* playState)
     if (en->scripts != NULL)
     {
         #if LOGGING > 0
-            is64Printf("_%d: Allocating space for scripts: 0x%8x\n", en->npcId, en->scripts->numScripts * sizeof(ScriptInstance));
+            is64Printf("_%d: Allocating space for scripts: 0x%x\n", en->npcId, en->scripts->numScripts * sizeof(ScriptInstance));
         #endif
 
         en->scriptInstances = ZeldaArena_Malloc(en->scripts->numScripts * sizeof(ScriptInstance));

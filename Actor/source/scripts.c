@@ -1701,7 +1701,12 @@ bool Scripts_InstructionSet(NpcMaker* en, PlayState* playState, ScriptInstance* 
         case SET_REF_ACTOR:
         {
             ScrInstrActorSet* instr = (ScrInstrActorSet*)in;
-            en->refActor = Scripts_GetActorByType(en, playState, instr->target, instr->actorNumType, instr->actorNum);
+
+            if (instr->target == TARGET_RAW)
+                en->refActor = (Actor*)((ScrInstrActorSetRaw*)instr)->val;
+            else
+                en->refActor = Scripts_GetActorByType(en, playState, instr->target, instr->actorNumType, instr->actorNum);
+            
             break;
         }
         case SET_EXT_VAR:

@@ -245,6 +245,7 @@ void* Scripts_GetActorByType(NpcMaker* en, PlayState* playState, u32 targetActor
         case TARGET_NPCMAKER:          return Scene_GetNpcMakerByID(en, playState, actorNum);
         case TARGET_ACTOR_ID:          return Scene_GetActorByID(actorNum, playState, &en->actor, NULL);
         case TARGET_REF_ACTOR:         return en->refActor;
+        case TARGET_RAW:               return NULL;
         default:                       return NULL;
     }
 }
