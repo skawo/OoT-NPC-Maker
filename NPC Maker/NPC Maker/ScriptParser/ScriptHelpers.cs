@@ -110,18 +110,18 @@ namespace NPC_Maker.Scripts
             if (token.StartsWith("-"))
                 throw ParseException.ParamOutOfRange(splitString);
 
-            uint value;
+            UInt32 value;
             if (token.IsHex())
             {
                 string str = token;
                 if (str.StartsWith("0x") || str.StartsWith("0X"))
                     str = str.Substring(2);
-                if (!uint.TryParse(str, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out value))
+                if (!UInt32.TryParse(str, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out value))
                     throw ParseException.ParamConversionError(splitString);
             }
             else
             {
-                if (!uint.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out value))
+                if (!UInt32.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out value))
                     throw ParseException.ParamConversionError(splitString);
             }
 
@@ -143,8 +143,8 @@ namespace NPC_Maker.Scripts
             {
                 if (str.StartsWith("0x") || str.StartsWith("0X"))
                     str = str.Substring(2);
-                int hexVal;
-                if (!int.TryParse(str, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out hexVal))
+                UInt32 hexVal;
+                if (!UInt32.TryParse(str, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out hexVal))
                     throw ParseException.ParamConversionError(Splitstring);
                 value = neg ? -hexVal : hexVal;
             }

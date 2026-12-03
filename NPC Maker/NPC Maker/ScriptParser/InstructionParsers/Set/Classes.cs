@@ -440,5 +440,37 @@ namespace NPC_Maker.Scripts
         }
     }
 
+    public class InstructionSetActorRaw : InstructionSub
+    {
+        byte Target { get; set; }
+        UInt32 Value { get; set; }
+
+        public InstructionSetActorRaw(byte _SubID, byte _Target, UInt32 _Value) : base((int)Lists.Instructions.SET, _SubID)
+        {
+            Target = _Target;
+            Value = _Value;
+        }
+
+        public override byte[] ToBytes(Dictionary<string, InstructionLabel> Labels)
+        {
+            List<byte> Data = new List<byte>();
+            Helpers.AddObjectToByteList(ID, Data);
+            Helpers.AddObjectToByteList(SubID, Data);
+            Helpers.AddObjectToByteList(Target, Data);
+            Helpers.Ensure4ByteAlign(Data);
+            Helpers.AddObjectToByteList(Value, Data);
+            Helpers.Ensure4ByteAlign(Data);
+
+            ScriptDataHelpers.ErrorIfExpectedLenWrong(Data, 8);
+
+            return Data.ToArray();
+        }
+
+        public override string ToString()
+        {
+            return ((Lists.Instructions)ID).ToString() + ", " + ((Lists.SetSubTypes)SubID).ToString();
+        }
+    }
+
 }
 

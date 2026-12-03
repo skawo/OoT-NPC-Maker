@@ -342,6 +342,15 @@ namespace NPC_Maker.Scripts
                             {
                                 ScriptHelpers.ErrorIfNumParamsSmaller(SplitLine, 3);
 
+                                if (SplitLine[2].ToUpper() == "RAW")
+                                {
+                                    ScriptHelpers.ErrorIfNumParamsNotEq(SplitLine, 4);
+
+                                    UInt32 ramAddr = ScriptHelpers.GetValueAndCheckRangeInt(SplitLine, 3, 0, UInt32.MaxValue);
+
+                                    return new InstructionSetActorRaw((byte)SubID, 5, ramAddr);
+                                }
+
                                 object TrackSubType = ScriptHelpers.Helper_GetEnumByName(SplitLine, 2, typeof(Lists.TargetActorSubtypes), ParseException.UnrecognizedParameter(SplitLine));
 
                                 switch (Convert.ToInt32(TrackSubType))
@@ -363,7 +372,8 @@ namespace NPC_Maker.Scripts
 
                                             return new InstructionSetActor((byte)SubID, (byte)(int)Lists.TargetActorSubtypes.ACTOR_ID, ActorNum);
                                         }
-                                    default: throw new Exception();
+                                    default: 
+                                        throw new Exception();
                                 }
                             }
                         case (int)Lists.SetSubTypes.CUTSCENE_SLOT:
