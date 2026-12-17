@@ -550,7 +550,7 @@ namespace NPC_Maker.Scripts
 
         private Instruction H_SimpleSet(int SubID, string[] SplitLine, int Min, int Max)
         {
-            ScriptHelpers.ErrorIfNumParamsSmaller(SplitLine, 4);
+            ScriptHelpers.ErrorIfNumParamsNotEq(SplitLine, 4);
 
             byte Operator = ScriptHelpers.GetOperator(SplitLine, 2);
             var Data = ScriptHelpers.GetScriptVarVal(SplitLine, 3, Min, Max);

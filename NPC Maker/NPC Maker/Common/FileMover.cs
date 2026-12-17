@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 
 namespace NPC_Maker.Common
 {
@@ -58,6 +59,9 @@ namespace NPC_Maker.Common
                             else
                             {
                                 done.Add(item);
+
+                                if (!File.Exists(item.DestinationPath))
+                                    newContentIn.Add(item);
                             }
 
                             if (contentSwapped.Contains(item))
@@ -66,7 +70,7 @@ namespace NPC_Maker.Common
 
                                 newContentIn.Add(item); // destination may now hold new files
                                 MergeInto(item.SourcePath, item.DestinationPath);
-                                Directory.Delete(item.SourcePath, false);
+                                RetryNumberOfAttempts(() => Directory.Delete(item.SourcePath, false));
 
                                 PruneAndVerify(item.DestinationPath, "", expected);
                             }
@@ -85,6 +89,10 @@ namespace NPC_Maker.Common
 
                             // Record before moving so a failed move still restores the backup.
                             done.Add(item);
+
+                            if (!File.Exists(item.DestinationPath) && !Directory.Exists(item.DestinationPath))
+                                newContentIn.Add(item);
+
                             MoveFile(item.SourcePath, item.DestinationPath);
                         }
                     }
@@ -104,7 +112,13 @@ namespace NPC_Maker.Common
                     FileSwap item = done[i];
                     try
                     {
-                        if (item.BackupPath == null) continue;
+                        if (item.BackupPath == null)
+                        {
+                            if (newContentIn.Contains(item))
+                                DeletePath(item.DestinationPath);
+
+                            continue;
+                        }
 
                         if (contentSwapped.Contains(item))
                         {
@@ -114,19 +128,16 @@ namespace NPC_Maker.Common
                                 ClearContents(item.DestinationPath);
 
                             MergeInto(item.BackupPath, item.DestinationPath);
-                            Directory.Delete(item.BackupPath, false);
+                            RetryNumberOfAttempts(() => Directory.Delete(item.BackupPath, false));
                         }
                         else
                         {
-                            if (Directory.Exists(item.DestinationPath))
-                                Directory.Delete(item.DestinationPath, true);
-                            else if (File.Exists(item.DestinationPath))
-                                File.Delete(item.DestinationPath);
+                            DeletePath(item.DestinationPath);
 
                             if (Directory.Exists(item.BackupPath))
-                                Directory.Move(item.BackupPath, item.DestinationPath);
+                                MoveDir(item.BackupPath, item.DestinationPath);
                             else if (File.Exists(item.BackupPath))
-                                File.Move(item.BackupPath, item.DestinationPath);
+                                MoveFile(item.BackupPath, item.DestinationPath);
                         }
                     }
                     catch (Exception rex)
@@ -166,15 +177,53 @@ namespace NPC_Maker.Common
             }
         }
 
+        private static bool IsFileLocked(Exception ex)
+        {
+            if (ex is FileNotFoundException || ex is DirectoryNotFoundException || ex is DriveNotFoundException || ex is PathTooLongException)
+                return false;
+
+            return ex is IOException || ex is UnauthorizedAccessException;
+        }
+
+        private static void RetryNumberOfAttempts(Action retryAction, int attempts = 6)
+        {
+            for (int i = 0; i < attempts; i++)
+            {
+                try
+                {
+                    retryAction();
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    if (!IsFileLocked(ex))
+                        return;
+                    else
+                        Thread.Sleep(50);
+                }
+            }
+        }
+
+        private static void DeletePath(string path)
+        {
+            RetryNumberOfAttempts(() =>
+            {
+                if (Directory.Exists(path))
+                    Directory.Delete(path, true);
+                else if (File.Exists(path))
+                    File.Delete(path);
+            });
+        }
+
         private static void MoveFile(string from, string to)
         {
             try
             {
-                File.Move(from, to);
+                RetryNumberOfAttempts(() => File.Move(from, to));
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                throw new IOException($"Could not move file {from}': {ex.Message}", ex);
+                throw new IOException($"Could not move file '{from}' to '{to}': {ex.Message}", ex);
             }
         }
 
@@ -182,12 +231,14 @@ namespace NPC_Maker.Common
         {
             try
             {
-                Directory.Move(from, to);
+                RetryNumberOfAttempts(() => Directory.Move(from, to));
+                return;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                throw new IOException($"Could not move folder {from}': {ex.Message}", ex);
+                throw new IOException($"Could not move folder '{from}' to '{to}': {ex.Message}", ex);
             }
+
         }
 
         // Returns false if the folder can't be renamed (e.g. open in Explorer).
@@ -220,7 +271,7 @@ namespace NPC_Maker.Common
             List<string> left = Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories).Take(6).ToList();
             string list = string.Join(", ", left.Take(5).Select(f => $"'{f}'")) + (left.Count > 5 ? ", ..." : "");
 
-            throw new IOException($"Could not empty '{from}'");
+            throw new IOException($"Could not empty '{from}'. Remaining: {list}");
         }
 
         private static void DrainPass(string from, string to)
@@ -261,7 +312,7 @@ namespace NPC_Maker.Common
                     if (Directory.Exists(target))
                     {
                         MergeInto(entry, target);
-                        Directory.Delete(entry, false);
+                        RetryNumberOfAttempts(() => Directory.Delete(entry, false));
                     }
                     else
                     {
@@ -283,12 +334,11 @@ namespace NPC_Maker.Common
                 if (Directory.Exists(entry))
                 {
                     ClearContents(entry);
-
-                    try { Directory.Delete(entry, false); } catch { }
+                    RetryNumberOfAttempts(() => Directory.Delete(entry, false));
                 }
                 else
                 {
-                    File.Delete(entry);
+                    RetryNumberOfAttempts(() => File.Delete(entry));
                 }
             }
         }
@@ -319,11 +369,11 @@ namespace NPC_Maker.Common
                     if (!expected.Contains(r))
                     {
                         // Locked: stays as an empty folder.
-                        try 
-                        { 
-                            Directory.Delete(entry, false); 
-                        } 
-                        catch 
+                        try
+                        {
+                            Directory.Delete(entry, false);
+                        }
+                        catch
                         { }
                     }
                 }
