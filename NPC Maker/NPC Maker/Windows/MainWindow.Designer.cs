@@ -3527,6 +3527,7 @@ namespace NPC_Maker
             this.MsgEntrySplitContainer.Size = new System.Drawing.Size(639, 220);
             this.MsgEntrySplitContainer.SplitterDistance = 25;
             this.MsgEntrySplitContainer.TabIndex = 91;
+            this.MsgEntrySplitContainer.SizeChanged += new System.EventHandler(this.MsgEntrySplitContainer_SizeChanged);
             this.MsgEntrySplitContainer.Paint += new System.Windows.Forms.PaintEventHandler(this.SplitMsgContainer_Paint);
             // 
             // pictureBox_Comment

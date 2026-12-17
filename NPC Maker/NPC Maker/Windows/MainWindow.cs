@@ -5695,6 +5695,11 @@ namespace NPC_Maker
                 EditedFile.IsFolder = (sender as BigCheckBox).Checked;
         }
 
+        private void MsgEntrySplitContainer_SizeChanged(object sender, EventArgs e)
+        {
+            SplitMsgContainer_Paint(null, null);
+        }
+
         private void ExportCurrentActorMessagesToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (EditedFile == null || SelectedEntry == null)
