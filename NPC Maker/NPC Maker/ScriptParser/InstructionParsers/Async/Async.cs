@@ -73,7 +73,28 @@ namespace NPC_Maker.Scripts
 
         public int GetCorrespondingEndAsync(List<string> Lines, int LineNo)
         {
-            return ScriptHelpers.GetCorresponding(Lines, LineNo, Lists.Instructions.ASYNC.ToString(), Lists.Keyword_EndAsync);
+            string Statement = Lists.Instructions.ASYNC.ToString();
+            string EndStatement = Lists.Keyword_EndAsync;
+
+            int depth = 0;
+
+            for (int i = LineNo + 1; i < Lines.Count; i++)
+            {
+                string line = Lines[i];
+                int spaceIndex = line.IndexOf(' ');
+                string firstWord = spaceIndex >= 0 ? line.Substring(0, spaceIndex) : line;
+
+                if (String.Equals(firstWord, Statement, StringComparison.OrdinalIgnoreCase) && !line.EndsWith(Lists.AsyncTypes.EXIT.ToString(), StringComparison.OrdinalIgnoreCase))
+                    depth++;
+                else if (String.Equals(firstWord, EndStatement, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (depth == 0)
+                        return i;
+                    depth--;
+                }
+            }
+
+            return -1;
         }
     }
 }
