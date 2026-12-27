@@ -4769,101 +4769,110 @@ namespace NPC_Maker
             float[] fontWidthsEx = null;
             byte[] fontEx = null;
 
-            if (fontsWidths.ContainsKey(Language) && fonts.ContainsKey(Language))
+            try
             {
-                fontWidths = fontsWidths[Language];
-                font = fonts[Language];
-            }
-            else if (fontsWidths.ContainsKey(Lists.DefaultLanguage) && fonts.ContainsKey(Lists.DefaultLanguage))
-            {
-                fontWidths = fontsWidths[Lists.DefaultLanguage];
-                font = fonts[Lists.DefaultLanguage];
-            }
 
-            if (Dicts.LanguageDefs.ContainsKey(Language) && !String.IsNullOrWhiteSpace(Dicts.LanguageDefs[Language].ExtraFont))
-            {
-                string exFontName = Dicts.LanguageDefs[Language].ExtraFont;
-
-                if (exfontsWidths.ContainsKey(exFontName))
-                    fontWidthsEx = exfontsWidths[exFontName];
-
-                if (exfonts.ContainsKey(exFontName))
-                    fontEx = exfonts[exFontName];
-            }
-
-            ZeldaMessage.MessagePreview mp = new ZeldaMessage.MessagePreview(
-                                                                                (Data.BoxType)Entry.Type,
-                                                                                Data.ToArray(),
-                                                                                fontWidths,
-                                                                                font,
-                                                                                EditedFile.SpaceFromFont,
-                                                                                fontWidthsEx,
-                                                                                fontEx,
-                                                                                Language
-                                                                            );
-
-            Bitmap bmp = null;
-
-            Common.SavedMsgPreviewData localSaved = savedPreviewData;
-
-            bool canReuse =
-                localSaved != null &&
-                localSaved.MessageArrays != null &&
-                mp.Message.Count == localSaved.MessageArrays.Count &&
-                Entry.Type == localSaved.Type;
-
-            if (canReuse)
-                bmp = (Bitmap)localSaved.previewImage;
-
-            Bitmap[] previews = new Bitmap[mp.MessageCount];
-
-            for (int i = 0; i < mp.MessageCount; i++)
-            {
-                if (!canReuse || !mp.Message[i].SequenceEqual(localSaved.MessageArrays[i]))
-                    previews[i] = mp.GetPreview(i, Program.Settings.ImproveTextMsgReadability, 1.5f * Program.Settings.GUIScale);
-            };
-
-            Graphics grfx = null;
-
-            for (int i = 0; i < previews.Length; i++)
-            {
-                Bitmap box = previews[i];
-                if (box == null)
-                    continue;
-
-                if (bmp == null)
+                if (fontsWidths.ContainsKey(Language) && fonts.ContainsKey(Language))
                 {
-                    bmp = new Bitmap(box.Width, mp.MessageCount * box.Height);
-                    bmp.MakeTransparent();
+                    fontWidths = fontsWidths[Language];
+                    font = fonts[Language];
+                }
+                else if (fontsWidths.ContainsKey(Lists.DefaultLanguage) && fonts.ContainsKey(Lists.DefaultLanguage))
+                {
+                    fontWidths = fontsWidths[Lists.DefaultLanguage];
+                    font = fonts[Lists.DefaultLanguage];
                 }
 
-                if (grfx == null)
-                    grfx = Graphics.FromImage(bmp);
+                if (Dicts.LanguageDefs.ContainsKey(Language) && !String.IsNullOrWhiteSpace(Dicts.LanguageDefs[Language].ExtraFont))
+                {
+                    string exFontName = Dicts.LanguageDefs[Language].ExtraFont;
 
-                if (Program.IsRunningUnderMono)
-                {
-                    bmp.DrawImageSourceCopySafe(box, 0, box.Height * i);
-                }
-                else
-                {
-                    grfx.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
-                    grfx.DrawImage(box, 0, box.Height * i);
+                    if (exfontsWidths.ContainsKey(exFontName))
+                        fontWidthsEx = exfontsWidths[exFontName];
+
+                    if (exfonts.ContainsKey(exFontName))
+                        fontEx = exfonts[exFontName];
                 }
 
-                box.Dispose();
+                ZeldaMessage.MessagePreview mp = new ZeldaMessage.MessagePreview(
+                                                                                    (Data.BoxType)Entry.Type,
+                                                                                    Data.ToArray(),
+                                                                                    fontWidths,
+                                                                                    font,
+                                                                                    EditedFile.SpaceFromFont,
+                                                                                    fontWidthsEx,
+                                                                                    fontEx,
+                                                                                    Language
+                                                                                );
+
+                Bitmap bmp = null;
+
+                Common.SavedMsgPreviewData localSaved = savedPreviewData;
+
+                bool canReuse =
+                    localSaved != null &&
+                    localSaved.MessageArrays != null &&
+                    mp.Message.Count == localSaved.MessageArrays.Count &&
+                    Entry.Type == localSaved.Type;
+
+                if (canReuse)
+                    bmp = (Bitmap)localSaved.previewImage;
+
+                Bitmap[] previews = new Bitmap[mp.MessageCount];
+
+                for (int i = 0; i < mp.MessageCount; i++)
+                {
+                    if (!canReuse || !mp.Message[i].SequenceEqual(localSaved.MessageArrays[i]))
+                        previews[i] = mp.GetPreview(i, Program.Settings.ImproveTextMsgReadability, 1.5f * Program.Settings.GUIScale);
+                }
+                ;
+
+                Graphics grfx = null;
+
+                for (int i = 0; i < previews.Length; i++)
+                {
+                    Bitmap box = previews[i];
+                    if (box == null)
+                        continue;
+
+                    if (bmp == null)
+                    {
+                        bmp = new Bitmap(box.Width, mp.MessageCount * box.Height);
+                        bmp.MakeTransparent();
+                    }
+
+                    if (grfx == null)
+                        grfx = Graphics.FromImage(bmp);
+
+                    if (Program.IsRunningUnderMono)
+                    {
+                        bmp.DrawImageSourceCopySafe(box, 0, box.Height * i);
+                    }
+                    else
+                    {
+                        grfx.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                        grfx.DrawImage(box, 0, box.Height * i);
+                    }
+
+                    box.Dispose();
+                }
+
+                grfx?.Dispose();
+
+                savedPreviewData = new Common.SavedMsgPreviewData
+                {
+                    MessageArrays = mp.Message,
+                    previewImage = bmp,
+                    Type = Entry.Type,
+                    Position = Entry.Position
+                };
+
+                return bmp;
             }
-
-            grfx?.Dispose();
-
-            savedPreviewData = new Common.SavedMsgPreviewData
+            catch (Exception)
             {
-                MessageArrays = mp.Message,
-                previewImage = bmp,
-                Type = Entry.Type,
-                Position = Entry.Position
-            };
-
-            return bmp;
+                return null;
+            }
         }
 
         private MessageEntry GetCurLocMsgEntry()
