@@ -173,13 +173,16 @@ namespace NPC_Maker
             {
                 var output = Helpers.Clone<NPCFile>(data);
 
+                if (isBackup)
+                    output.IsFolder = false;
+
                 float progressPer = 100f / output.Entries.Count;
                 int processedCount = 0;
 
 
                 Parallel.ForEach(output.Entries, entry =>
                 {
-                    if (!data.IsFolder)
+                    if (!output.IsFolder)
                     {
                         if (entry.Scripts != null)
                         {
@@ -227,7 +230,7 @@ namespace NPC_Maker
 
                 });
 
-                if (!data.IsFolder)
+                if (!output.IsFolder)
                 {
                     if (output.GlobalHeaders != null)
                     {
