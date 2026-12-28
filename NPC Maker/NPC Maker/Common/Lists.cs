@@ -674,6 +674,7 @@ namespace NPC_Maker
             CURRENT_STATE,
             CCALL,
             ACTOR_EXISTS,
+            ACTOR_DESTROYED,
             CUTSCENE_CUE,
         }
 

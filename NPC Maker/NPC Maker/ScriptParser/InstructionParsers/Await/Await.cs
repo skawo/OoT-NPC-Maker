@@ -202,6 +202,7 @@ namespace NPC_Maker.Scripts
                                 return new InstructionAwaitCCall((byte)SubID, Value, Func.Addr, Condition, Args, (byte)(IsBool ? 1 : 0));
                             }
                         case (int)Lists.AwaitSubTypes.ACTOR_EXISTS:
+                        case (int)Lists.AwaitSubTypes.ACTOR_DESTROYED:
                             {
                                 ScriptHelpers.ErrorIfNumParamsSmaller(SplitLine, 3);
                                 ScriptVarVal ActorNum = new ScriptVarVal();
