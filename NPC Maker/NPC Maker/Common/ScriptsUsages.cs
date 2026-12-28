@@ -204,6 +204,7 @@ namespace NPC_Maker
                     { Lists.AwaitSubTypes.CURRENT_STATE,                    $" {GetListFromEnum(typeof(Lists.StateTypes))}" },
                     { Lists.AwaitSubTypes.CCALL,                            $" c_function_name [0-8 arguments] [operator] [value]" },
                     { Lists.AwaitSubTypes.ACTOR_EXISTS,                     $" {TargetActorUsage}" },
+                    { Lists.AwaitSubTypes.ACTOR_DESTROYED,                  $" {TargetActorUsage}" },
                     { Lists.AwaitSubTypes.CUTSCENE_CUE,                     $" cutscene_slot operator value" },
                     { Lists.IfWhileAwaitSetRamSubTypes.RANDOM,              $".min_range->max_range operator value" },
                     { Lists.IfWhileAwaitSetRamSubTypes.GLOBAL8,             $".0xoffset operator value" },
