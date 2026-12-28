@@ -146,7 +146,8 @@ u32 Setup_LoadSection(NpcMaker* en, PlayState* playState, u8* buffer, u32 offset
 
             if (*allocDest == 0)
             {
-                *entriesNumberOut = 0;
+                if (entriesNumberOut != NULL)
+                    *entriesNumberOut = 0;
 
                 #if LOGGING > 0
                     is64Printf("_Failed to allocate section!\n");
@@ -162,7 +163,9 @@ u32 Setup_LoadSection(NpcMaker* en, PlayState* playState, u8* buffer, u32 offset
             is64Printf("_No entries defined for section.\n");
         #endif
 
-        *entriesNumberOut = 0;
+        if (entriesNumberOut != NULL)
+            *entriesNumberOut = 0;
+
         *allocDest = 0;
     }
 
@@ -197,6 +200,15 @@ static u8* Setup_LoadEmbeddedOverlay(NpcMaker* en, PlayState* playState, u8* buf
     OverlayRelocationSection* ovl = (OverlayRelocationSection*)(buffer + offset + len - ovlOffset);
 
     u8* addr = ZeldaArena_Malloc(len + ovl->bssSize);
+
+    if (addr == NULL)
+    {
+        #if LOGGING > 0
+            is64Printf("_Failed to allocate embedded overlay!");
+        #endif        
+
+        return NULL;
+    }
 
     #if LOGGING > 0
         is64Printf("_Copying overlay to 0x%8x\n", addr);
@@ -298,10 +310,10 @@ bool Setup_LoadSetup(NpcMaker* en, PlayState* playState)
     u8* buffer;
 
     // If the entry offset is 0, the actor was nulled.
-    if (entryAddress == 0 || entrySize == 0)
+    if (entryAddress == 0 || entrySize < sizeof(NpcSettings))
     {
         #if LOGGING > 0
-            is64Printf("_NPC Entry %d is null.\n", en->npcId);
+            is64Printf("_NPC Entry %d is NULL or invalid.\n", en->npcId);
         #endif
 
         Actor_Kill(&en->actor);
@@ -320,6 +332,16 @@ bool Setup_LoadSetup(NpcMaker* en, PlayState* playState)
 
         Yaz0Header* bufferCompr = (Yaz0Header*)ZeldaArena_MallocR(entrySizeCompr);
 
+        if (bufferCompr == NULL)
+        {
+            #if LOGGING > 0
+                is64Printf("_%d: Failed to allocate compressed buffer!\n", en->npcId);
+            #endif      
+
+            Actor_Kill(&en->actor);
+            return false;            
+        }
+
         #if LOGGING > 0
             is64Printf("_%d: Loading compressed entry, size bytes: 0x%x\n", en->npcId, entrySizeCompr);
         #endif
@@ -332,6 +354,18 @@ bool Setup_LoadSetup(NpcMaker* en, PlayState* playState)
         #endif
 
         buffer = ZeldaArena_MallocR(entrySize);
+
+        if (buffer == NULL)
+        {
+            #if LOGGING > 0
+                is64Printf("_%d: Failed to allocate decompressed buffer!\n", en->npcId);
+            #endif      
+
+            ZeldaArena_Free(bufferCompr);
+            Actor_Kill(&en->actor);
+            return false;            
+        }
+
         Yaz0_DecompressImpl(bufferCompr, buffer);
         ZeldaArena_Free(bufferCompr);
     }
@@ -342,6 +376,17 @@ bool Setup_LoadSetup(NpcMaker* en, PlayState* playState)
         #endif
 
         buffer = ZeldaArena_MallocR(entrySize);
+
+        if (buffer == NULL)
+        {
+            #if LOGGING > 0
+                is64Printf("_%d: Failed to allocate entry buffer!\n", en->npcId);
+            #endif      
+
+            Actor_Kill(&en->actor);
+            return false;            
+        }
+
         Rom_LoadDataFromObject(playState, settingsObjectId, buffer, entryAddress, entrySize, en->getSettingsFromRAMObject);
     }
 
@@ -374,11 +419,32 @@ bool Setup_LoadSetup(NpcMaker* en, PlayState* playState)
             if (currentLang >= en->numLanguages)
                 currentLang = 0;
 
+            if (en->numLanguages == 0)
+            {
+               #if LOGGING > 0
+                    is64Printf("_%d: NPC is malformed and has no languages?!\n", en->npcId);
+               #endif    
+
+               Actor_Kill(&en->actor);              
+               return false;
+            }
+
             if (en->numLanguages == 1)
             {
                 // Single language: copy all data as-is
-                u32 dataSize = sectionLen - 16;
+                u32 dataSize = MIN(16, sectionLen) - 16;
                 msgBuf = ZeldaArena_Malloc(dataSize);
+
+                if (msgBuf == NULL)
+                {
+                    #if LOGGING > 0
+                        is64Printf("_%d: Failed to allocate message buffer!\n", en->npcId);
+                    #endif      
+
+                    Actor_Kill(&en->actor);
+                    return false;                      
+                }
+
                 bcopy(dataStart, msgBuf, dataSize);
             }
             else
@@ -395,6 +461,16 @@ bool Setup_LoadSetup(NpcMaker* en, PlayState* playState)
                 u32 allocLen = headerSize + msgDataSize;
 
                 msgBuf = ZeldaArena_Malloc(allocLen);
+
+                if (msgBuf == NULL)
+                {
+                    #if LOGGING > 0
+                        is64Printf("_%d: Failed to allocate message buffer!\n", en->npcId);
+                    #endif      
+
+                    Actor_Kill(&en->actor);
+                    return false;                      
+                }                
 
                 // Copy headers
                 bcopy(langHeaders, msgBuf, headerSize);
@@ -455,7 +531,8 @@ bool Setup_LoadSetup(NpcMaker* en, PlayState* playState)
                 en->embeddedOverlay = Setup_LoadEmbeddedOverlay(en, playState, buffer, offset, overlayLen);
 
                 #if LOGGING > 0
-                    is64Printf("_%d: Embedded overlay loaded!\n", en->npcId);
+                    if (en->embeddedOverlay != NULL)
+                        is64Printf("_%d: Embedded overlay loaded!\n", en->npcId);
                 #endif
 
                 offset += overlayLen;
@@ -531,10 +608,14 @@ bool Setup_Objects(NpcMaker* en, PlayState* playState)
         {
             en->userLoadAnimBuf = ZeldaArena_Malloc(largestUserAnim);
 
-            #if LOGGING > 0
-                if (en->userLoadAnimBuf == NULL)
-                    is64Printf("_%d: Could not allocate animations...\n", en->npcId);
-            #endif 
+            if (en->userLoadAnimBuf == NULL)
+            {
+                #if LOGGING > 0
+                    is64Printf("_%d: Could not allocate user animations.\n", en->npcId);
+                #endif 
+
+                return false; 
+            }
         }
         
         for (int i = 0; i < en->numExDLists; i++)
@@ -663,6 +744,16 @@ void Setup_Misc(NpcMaker* en, PlayState* playState)
         #endif
 
         en->scriptInstances = ZeldaArena_Malloc(en->scripts->numScripts * sizeof(ScriptInstance));
+
+        if (en->scripts->numScripts != 0 && en->scriptInstances == NULL)
+        {
+            #if LOGGING > 0
+                is64Printf("_%d: Allocating failed. This will likely crash.\n", en->npcId));
+            #endif            
+
+            return;
+        }
+
         u32* offset = AADDR(en->scripts, 4 + (4 * en->scripts->numScripts));
 
         for (int i = 0; i < en->scripts->numScripts; i++)
@@ -827,7 +918,7 @@ void Setup_Animation(NpcMaker* en, PlayState* playState, int animId, bool interp
 
     if (en->currentAnimId != animId || forceSet)
     {
-        if (en->numAnims <= animId)
+        if (animId < 0 || animId >= en->numAnims)
         {
             #if LOGGING > 0
                 is64Printf("_%d: Tried to set animation ID %d, but it wasn't defined.\n", en->npcId, animId);
@@ -946,7 +1037,7 @@ bool Setup_AnimationImpl(Actor* actor, PlayState* playState, SkelAnime* skelanim
                                      animMode,
                                      interpolate ? interpolateFrames : -1);
 
-                skelanime->curFrame = animStart;
+                skelanime->curFrame = startFrame;
                 skelanime->endFrame = endFrame;
 
                 break;
@@ -976,7 +1067,7 @@ bool Setup_AnimationImpl(Actor* actor, PlayState* playState, SkelAnime* skelanim
 
                 int endFrame = MIN(Animation_GetLastFrame((void*)animAddr), animEnd);
                 int startFrame = MIN(endFrame, animStart);
-                int animLen = animEnd - startFrame;
+                int animLen = endFrame - startFrame;
 
                 Animation_Change(skelanime,
                                  (void*)animAddr,
@@ -994,7 +1085,8 @@ bool Setup_AnimationImpl(Actor* actor, PlayState* playState, SkelAnime* skelanim
 
                 break;
             }
-            default: break;
+            default:
+                return false;
         }
 
         return true;

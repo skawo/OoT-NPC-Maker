@@ -201,7 +201,7 @@ bool Movement_PickUp(NpcMaker* en, PlayState* playState)
         // If we've been thrown and are on the ground, we've landed.
         case STATE_THROWN:
         {
-            if (en->actor.world.pos.y == en->actor.floorHeight)
+            if (en->actor.world.pos.y <= en->actor.floorHeight + 0.01f)
                 en->pickedUpState = STATE_LANDED;
             else
             {
@@ -245,7 +245,7 @@ void Movement_Main(NpcMaker* en, PlayState* playState, movement_type movementTyp
         // We also update the random interval for the next time.
         case MOVEMENT_ROAM:
         {
-            bool tooFarFromBase = Movement_CalcDist(&en->actor.world.pos, &en->actor.home.pos, en->settings.ignorePathYAxis) > en->settings.maxRoamDist;
+            bool tooFarFromBase = Movement_CalcDist(&en->actor.world.pos, &en->actor.home.pos, ignoreY) > en->settings.maxRoamDist;
             bool reachedDest = Movement_HasReachedDestination(en, MOVEMENT_DISTANCE_EQUAL_MARGIN);
 
             if (!en->isMoving || (en->roamMovementDelay == 1 && reachedDest))
@@ -296,7 +296,7 @@ void Movement_Main(NpcMaker* en, PlayState* playState, movement_type movementTyp
         {
             float minDist = GET_PLAYER(playState)->cylinder.dim.radius + en->settings.collisionRadius + en->settings.movementDistance;
 
-            if (en->actor.xzDistToPlayer > minDist || en->actor.yDistToPlayer > minDist)
+            if (Math_Vec3f_DistXYZ(&en->actor.world.pos, &GET_PLAYER(playState)->actor.world.pos) > minDist)
                 Movement_SetNextPos(en, &GET_PLAYER(playState)->actor.world.pos);
             else
                 Movement_StopMoving(en, playState, setAnims);
@@ -310,9 +310,8 @@ void Movement_Main(NpcMaker* en, PlayState* playState, movement_type movementTyp
 
             if (en->actor.xzDistToPlayer < minDist && !en->isMoving)
             {
-                Vec3f vector = {en->settings.movementDistance * Math_SinS(GET_PLAYER(playState)->actor.world.rot.y),
-                                0,
-                                en->settings.movementDistance * Math_CosS(GET_PLAYER(playState)->actor.world.rot.y)};
+                s16 yaw = Math_Vec3f_Yaw(&GET_PLAYER(playState)->actor.world.pos, &en->actor.world.pos);
+                Vec3f vector = {en->settings.movementDistance * Math_SinS(yaw), 0, en->settings.movementDistance * Math_CosS(yaw)};
 
                 Math_Vec3f_Sum(&en->actor.world.pos, &vector, &en->movementNextPos);
                 Movement_SetNextPos(en, &en->movementNextPos);
@@ -369,7 +368,7 @@ void Movement_Main(NpcMaker* en, PlayState* playState, movement_type movementTyp
 
                     // Then, we start calculating where on the path we should be, by getting the length of every node it has and adding it up until we exceed the
                     // distance we're supposed to have traversed.
-                    for (i = 0; i < en->curPathNumNodes - 1; i++)
+                    for (i = START_NODE(en); i < en->curPathNumNodes - 1; i++)
                     {
                         sectionLen = Scene_GetPathSectionLen(playState, PATH_ID(en), i, ignoreY);
                         pathLen += sectionLen;
@@ -395,7 +394,7 @@ void Movement_Main(NpcMaker* en, PlayState* playState, movement_type movementTyp
                 else
                     sectionEnd = Scene_GetPathNodePos(playState, PATH_ID(en), en->curPathNode + 1);
 
-                if (sectionStart != NULL)
+                if (sectionStart != NULL && sectionEnd != NULL)
                 {
                     // Calculate position by adding difference on axis * percentage to the axis
                     en->movementNextPos.x = sectionStart->x + ((sectionEnd->x - sectionStart->x) * curSectionProgress);
@@ -542,7 +541,7 @@ void Movement_Main(NpcMaker* en, PlayState* playState, movement_type movementTyp
 
                     // Set the next position...
                     Vec3f nextPos = {curActionPtr->endPos.x,
-                                     en->settings.ignorePathYAxis ? en->actor.world.pos.y : curActionPtr->endPos.y,
+                                     ignoreY ? en->actor.world.pos.y : curActionPtr->endPos.y,
                                      curActionPtr->endPos.z};
 
                     Movement_SetNextPos(en, &nextPos);

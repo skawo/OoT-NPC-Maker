@@ -53,7 +53,7 @@ float Scripts_GetVarval(NpcMaker* en, PlayState* playState, Vartype type, Script
             if (addr == NULL)
             {
                 #if LOGGING > 0
-                    is64Printf("_%d: Attempted GetVarVal from a NULL address (refActor is NULL?).\n");
+                    is64Printf("_%d: Attempted GetVarVal from a NULL address (refActor is NULL?).\n", en->npcId);
                 #endif
 
                 return 0;
@@ -73,10 +73,10 @@ float Scripts_GetVarval(NpcMaker* en, PlayState* playState, Vartype type, Script
             }
         }
         case SCRIPT_VAR:
-            if (en->scriptVars == NULL || en->settings.numVars < value.ui32)
+            if (en->scriptVars == NULL || en->settings.numVars < value.ui32 || value.ui32 <= 0)
             {
                 #if LOGGING > 0
-                    is64Printf("_%d: Attempted read from script var out of range.\n");
+                    is64Printf("_%d: Attempted read from script var out of range.\n", en->npcId);
                 #endif
 
                 return 0;
@@ -85,10 +85,10 @@ float Scripts_GetVarval(NpcMaker* en, PlayState* playState, Vartype type, Script
             return en->scriptVars[value.ui32 - 1];
 
         case SCRIPT_VARF:
-            if (en->scriptFVars == NULL || en->settings.numFVars < value.ui32)
+            if (en->scriptFVars == NULL || en->settings.numFVars < value.ui32 || value.ui32 <= 0)
             {
                 #if LOGGING > 0
-                    is64Printf("_%d: Attempted read from float script var out of range.\n");
+                    is64Printf("_%d: Attempted read from float script var out of range.\n", en->npcId);
                 #endif
 
                 return 0;
@@ -132,7 +132,7 @@ void* Scripts_RamSubIdSetup(NpcMaker* en, PlayState* playState, u32 value, u32 s
         if (en->scriptFVars == NULL || en->settings.numFVars < value)
         {
             #if LOGGING > 0
-                is64Printf("_%d: Attempted write to float script var out of range.\n");
+                is64Printf("_%d: Attempted write to float script var out of range.\n", en->npcId);
             #endif
 
             return NULL;
@@ -147,7 +147,7 @@ void* Scripts_RamSubIdSetup(NpcMaker* en, PlayState* playState, u32 value, u32 s
         if (en->scriptVars == NULL || en->settings.numVars < value)
         {
             #if LOGGING > 0
-                is64Printf("_%d: Attempted write to script var out of range.\n");
+                is64Printf("_%d: Attempted write to script var out of range.\n", en->npcId);
             #endif
 
             return NULL;
@@ -326,7 +326,7 @@ void Scripts_SetInventory(NpcMaker* en, PlayState* playState, u8 slotSettings[],
         case ITEM_RECOVERY_HEART:           Health_ChangeBy(playState, difference); break;
         case ITEM_MAGIC_JAR_SMALL:
         {
-            if (gSaveContext.magicTarget + chgVal < 0)
+            if (gSaveContext.magicTarget + difference < 0)
                 difference = -gSaveContext.magicTarget;
 
             Magic_RequestChange(playState, difference, MAGIC_ADD); break;
@@ -344,6 +344,10 @@ void Scripts_SetAnimation(NpcMaker* en, PlayState* playState, void* instruction)
 
     int animId = Scripts_GetVarval(en, playState, instr->varType1, instr->value1, false);
     int destAddrsOffset = instr->subId - SET_ANIMATION_OBJECT;
+
+    if (animId < 0 || animId >= en->numAnims)
+        return;
+
     u32* destAddr = AADDR(&en->animations[animId], setAnimsOffsets[destAddrsOffset]);
     DataType dt = UINT32;
 
@@ -424,6 +428,9 @@ void Scripts_SetFlag(NpcMaker* en, PlayState* playState, void* instruction)
     s32 flag = Scripts_GetVarval(en, playState, instr->varType1, instr->value1, true);
     bool set = false;
 
+    if (flag < 0)
+        return;
+
     if (instr->varType2 == NORMAL)
         set = (bool)instr->value2.ui32;
     else
@@ -468,26 +475,26 @@ void Scripts_SetFlag(NpcMaker* en, PlayState* playState, void* instruction)
                 Flags_SetCollectible(playState, flag);
             else
             {
-                if (flag)
-                {
-                    if (flag < 0x20)
-                        playState->actorCtx.flags.collect &= ~(1 << flag);
-                    else
-                        playState->actorCtx.flags.tempCollect &= ~(1 << (flag - 0x20));
-                }
+                if (flag < 0x20)
+                    playState->actorCtx.flags.collect &= ~(1 << flag);
+                else
+                    playState->actorCtx.flags.tempCollect &= ~(1 << (flag - 0x20));
             }
 
             break;
         }
         case SET_FLAG_INTERNAL:
         {
-            u32 index = flag / 32;
-            u32 bit   = flag % 32;
+            if (flag < 256)
+            {
+                u32 index = flag / 32;
+                u32 bit   = flag % 32;
 
-            if (set)
-                en->flags_internal[index] |=  (1U << bit);
-            else
-                en->flags_internal[index] &= ~(1U << bit);
+                if (set)
+                    en->flags_internal[index] |=  (1U << bit);
+                else
+                    en->flags_internal[index] &= ~(1U << bit);
+            }
 
             break;
         }

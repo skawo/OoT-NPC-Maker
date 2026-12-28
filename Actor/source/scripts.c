@@ -41,6 +41,7 @@ void RunScriptInstance(NpcMaker* en, PlayState* playState, ScriptInstance* scrip
                 script->curInstrNum = script->jumpToWhenSpottedInstrNum;
                 script->spotted = 0;
                 script->jumpToWhenSpottedInstrNum = -1;
+                script->waitTimer = 0;
             }
 
             if (script->waitTimer != 0)
@@ -219,7 +220,7 @@ bool Scripts_InstructionAsync(NpcMaker* en, PlayState* playState, ScriptInstance
             if (newCtx == NULL)
             {
                 #if LOGGING > 1
-                    is64Printf("_[%d, %d]: Could not allocate async ctx! %d  %d\n", en->npcId, en->curScriptNum);
+                    is64Printf("_[%d, %d]: Could not allocate async ctx!\n", en->npcId, en->curScriptNum);
                 #endif
 
                 script->curInstrNum = in->endInstrNum;
@@ -380,7 +381,7 @@ bool Scripts_InstructionQuake(NpcMaker* en, PlayState* playState, ScriptInstance
 
     s16 quakeId = Quake_Request(GET_ACTIVE_CAM(playState), type);
     Quake_SetSpeed(quakeId, speed);
-    Quake_SetPerturbations(quakeId, x, y, zoom, zrot);
+    Quake_SetPerturbations(quakeId, y, x, zoom, zrot);
     Quake_SetDuration(quakeId, dur);
 
     Rumble_Request(en->actor.xyzDistToPlayerSq, 255, dur, 150);
@@ -436,6 +437,9 @@ bool Scripts_InstructionFadeOut(NpcMaker* en, PlayState* playState, ScriptInstan
     if (alphaCur != 255)
     {
         float rate = Scripts_GetVarval(en, playState, in->varTypeRate, in->rate, false);
+
+        if (rate == 0)
+            rate = 1;
 
         if (rate + alphaCur >= 255)
             playState->envCtx.screenFillColor[3] = 255;
@@ -1048,6 +1052,7 @@ bool Scripts_InstructionAwait(NpcMaker* en, PlayState* playState, ScriptInstance
             ScrInstrIf instr = (ScrInstrIf){.condition = in->condition,
                                             .subId = in->subId,
                                             .value = in->value,
+                                            .vartype = in->varType,
                                             .falseInstrNum = 0,
                                             .trueInstrNum = 1};
 
@@ -1197,6 +1202,12 @@ bool Scripts_InstructionAwait(NpcMaker* en, PlayState* playState, ScriptInstance
             conditionMet = (actor != NULL);
             break;
         }
+        case AWAIT_ACTOR_DESTROYED:
+        {
+            void* actor = Scripts_GetActorByType(en, playState, in->condition, in->varType, in->value);
+            conditionMet = (actor == NULL);
+            break;
+        }        
         case AWAIT_CUTSCENE_CUE:
         {
             ScrInstrDoubleAwait* instr = (ScrInstrDoubleAwait*)in;
@@ -1939,13 +1950,16 @@ bool Scripts_InstructionFace(NpcMaker* en, PlayState* playState, ScriptInstance*
             switch (in->faceType)
             {
                 case FACE_TOWARDS:
-                    script->tempValues[0] = Math_Vec3f_Yaw(&subject->world.pos, &target->world.pos);
+                    script->tempValues[0] = Math_Vec3f_Yaw(&subject->world.pos, &target->world.pos); 
+                    break;  
                 case FACE_AWAY_FROM:
-                    script->tempValues[0] = target->world.rot.y;
+                    script->tempValues[0] = target->world.rot.y; 
+                    break;
                 case FACE_AND:
                 {
                     script->tempValues[0] = Math_Vec3f_Yaw(&subject->world.pos, &target->world.pos);
                     script->tempValues[1] = Math_Vec3f_Yaw(&target->world.pos, &subject->world.pos);
+                    break;
                 }
             }
         }
@@ -2048,17 +2062,17 @@ bool Scripts_InstructionRotation(NpcMaker* en, PlayState* playState, ScriptInsta
         // In this case, we smoothly change the rotation to the one specified.
         case ROT_ROTATE_TO:
         {
-            incomplete = Movement_RotTowards(&TEMP_ACTOR->shape.rot.x, TEMP_ROT->x, TEMP_SPEED) +
-                         Movement_RotTowards(&TEMP_ACTOR->shape.rot.y, TEMP_ROT->y, TEMP_SPEED) +
-                         Movement_RotTowards(&TEMP_ACTOR->shape.rot.z, TEMP_ROT->z, TEMP_SPEED);
+            incomplete = ABS(Movement_RotTowards(&TEMP_ACTOR->shape.rot.x, TEMP_ROT->x, TEMP_SPEED)) +
+                         ABS(Movement_RotTowards(&TEMP_ACTOR->shape.rot.y, TEMP_ROT->y, TEMP_SPEED)) +
+                         ABS(Movement_RotTowards(&TEMP_ACTOR->shape.rot.z, TEMP_ROT->z, TEMP_SPEED));
             break;
         }
         // In this case, we change by the amount specified.
         case ROT_ROTATE_BY:
         {
-            incomplete = Movement_StepToZero(&TEMP_ROT->x, &TEMP_ACTOR->shape.rot.x, TEMP_SPEED) +
-                         Movement_StepToZero(&TEMP_ROT->y, &TEMP_ACTOR->shape.rot.y, TEMP_SPEED) +
-                         Movement_StepToZero(&TEMP_ROT->z, &TEMP_ACTOR->shape.rot.z, TEMP_SPEED);
+            incomplete = ABS(Movement_StepToZero(&TEMP_ROT->x, &TEMP_ACTOR->shape.rot.x, TEMP_SPEED)) +
+                         ABS(Movement_StepToZero(&TEMP_ROT->y, &TEMP_ACTOR->shape.rot.y, TEMP_SPEED)) +
+                         ABS(Movement_StepToZero(&TEMP_ROT->z, &TEMP_ACTOR->shape.rot.z, TEMP_SPEED));
             break;
         }
     }
@@ -2108,6 +2122,15 @@ bool Scripts_InstructionPosition(NpcMaker* en, PlayState* playState, ScriptInsta
                 if (in->subId >= 4)
                     subject = en->refActor;
 
+                if (subject == NULL)
+                {
+                    #if LOGGING > 0
+                        is64Printf("_[%d, %d]: Refactor of the POSITION instruction was NULL.\n", en->npcId, en->curScriptNum);
+                    #endif           
+
+                    return Scripts_FreeAndContinue(script);
+                }
+
                 if (in->subId % 2)
                 {
                     Math_AffectMatrixByRot(subject->shape.rot.y, &pos, subject);
@@ -2137,7 +2160,12 @@ bool Scripts_InstructionPosition(NpcMaker* en, PlayState* playState, ScriptInsta
 
     // If actor is an NPC Maker actor, but can't move, we do nothing until it can (this is useful for stuff like getting hit)
     if (isNpcMaker && !TEMP_NPCACTOR->canMove)
+    {
+        if (first_run)
+            script->tempValues[1] = TEMP_NPCACTOR->settings.movementType;    
+
         return SCRIPT_STOP;
+    }
 
     // If type is set, just directly set the position.
     if (in->subId == POS_SET)
@@ -2172,7 +2200,7 @@ bool Scripts_InstructionPosition(NpcMaker* en, PlayState* playState, ScriptInsta
             TEMP_ACTOR->world.pos = *TEMP_ENDPOS;
         else
         {
-            en->actor.speed = TEMP_SPEED;
+            TEMP_ACTOR->speed = TEMP_SPEED;
             Movement_Apply(TEMP_ACTOR, NULL);
         }
     }
@@ -2354,7 +2382,7 @@ bool Scripts_InstructionPlay(NpcMaker* en, PlayState* playState, ScriptInstance*
             {
                 en->scriptSfxTempPos.x = en->actor.world.pos.x;
                 en->scriptSfxTempPos.y = en->actor.world.pos.y;
-                en->scriptSfxTempPos.x = en->actor.world.pos.z;
+                en->scriptSfxTempPos.z = en->actor.world.pos.z;
             }
             else
             {
@@ -2381,12 +2409,12 @@ bool Scripts_InstructionKill(NpcMaker* en, PlayState* playState, ScriptInstance*
     Actor* actor = Scripts_GetActorByType(en, playState, in->subId, in->actorNumType, in->actorNum);
 
     if (actor != NULL)
+        Actor_Kill(actor);
+    else
     {
         #if LOGGING > 0
             is64Printf("_[%d, %d]: Actor to KILL was NULL.\n", en->npcId, en->curScriptNum);
-        #endif
-
-        Actor_Kill(actor);
+        #endif        
     }
 
     if (actor == &en->actor)

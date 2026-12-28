@@ -15,13 +15,21 @@ static void ExtDlistMtxPool_Clear(void) {
 		sExtDListMtxPool[i] = 0;
 }
 
-static void ExtDlistMtxPool_Mark(u32 id) {
+static void ExtDlistMtxPool_Mark(u32 id) 
+{
+    if (id >= EX_DLIST_MAX)
+        return;
+
 	u32 word = id / 32;
 	u32 shift = id % 32;
 	sExtDListMtxPool[word] |= (1u << shift);
 }
 
-static bool ExtDlistMtxPool_Check(u32 id) {
+static bool ExtDlistMtxPool_Check(u32 id) 
+{
+    if (id >= EX_DLIST_MAX)
+        return false;
+
 	u32 word = id / 32;
 	u32 shift = id % 32;
 	return sExtDListMtxPool[word] & (1u << shift);
@@ -126,7 +134,7 @@ void Draw_Debug(NpcMaker* en, PlayState* playState)
             GfxPrint_SetPos(&printer, 24, 10);
             GfxPrint_Printf(&printer, "E %d", en->dbgPosEditorCurEditing);
 
-            if (en->dbgPosEditorCurEditing <= en->numExDLists)
+            if (en->dbgPosEditorCurEditing < en->numExDLists)
             {
                 ExDListEntry dlist = en->extraDLists[en->dbgPosEditorCurEditing];
                 GfxPrint_SetPos(&printer, 24, 11);
@@ -378,7 +386,7 @@ void Draw_PostLimbDraw(PlayState* playState, s32 limb, Gfx** dListPtr, Vec3s* ro
         #endif
 
         typedef float EmbeddedFunction(NpcMaker* en, PlayState* playState, s32 limbNumber, Gfx** dListPtr, Vec3f* translation, Vec3s* rotation, void* instance, Gfx** gfxP);
-        EmbeddedFunction* f = (EmbeddedFunction*)en->embeddedOverlay + cFuncOffs;
+        EmbeddedFunction* f = (EmbeddedFunction*)((u8*)en->embeddedOverlay + cFuncOffs);
         f(en, playState, limb, dListPtr, NULL, rot, instance, gfxP);
 
         #if LOGGING > 2
@@ -403,7 +411,7 @@ s32 Draw_PostLimbDrawSkin(Actor* instance, PlayState* playState, s32 limb, Skin*
         #endif
 
         typedef float EmbeddedFunction(NpcMaker* en, PlayState* playState, s32 limbNumber, Gfx** dListPtr, Vec3f* translation, Vec3s* rotation, void* instance, Gfx** gfxP);
-        EmbeddedFunction* f = (EmbeddedFunction*)en->embeddedOverlay + cFuncOffs;
+        EmbeddedFunction* f = (EmbeddedFunction*)((u8*)en->embeddedOverlay + cFuncOffs);
         f(en, playState, limb, NULL, NULL, NULL, instance, NULL);
 
         #if LOGGING > 2
@@ -544,7 +552,7 @@ s32 Draw_OverrideLimbDraw(PlayState* playState, s32 limbNumber, Gfx** dListPtr, 
         #endif
 
         typedef float EmbeddedFunction(NpcMaker* en, PlayState* playState, s32 limbNumber, Gfx** dListPtr, Vec3f* translation, Vec3s* rotation, void* instance, Gfx** gfxP);
-        EmbeddedFunction* f = (EmbeddedFunction*)en->embeddedOverlay + cFuncOffs;
+        EmbeddedFunction* f = (EmbeddedFunction*)((u8*)en->embeddedOverlay + cFuncOffs);
         out = f(en, playState, limbNumber, dListPtr, translation, rotation, instance, gfxP);
 
         #if LOGGING > 2
@@ -675,6 +683,9 @@ static void Draw_WorldRelative(NpcMaker* en, PlayState* playState, ExDListEntry*
 
 static void Draw_AtDisplay(NpcMaker* en, PlayState* playState, ExDListEntry* dlist)
 {
+    if (dlist->scale == 0)
+        return;
+
     Matrix_Push();
 
     Matrix_Translate(playState->view.eye.x, playState->view.eye.y, playState->view.eye.z, MTXMODE_NEW);
